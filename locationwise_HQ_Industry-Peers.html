@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HQ Locations of Industry Peers</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .card {
+      max-width: 960px;
+      width: 100%;
+      background: #ffffff;
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+      padding: 24px;
+    }
+    h1 { font-size: 1.35rem; margin-bottom: 4px; }
+    .subtitle { font-size: 0.9rem; color: #64748b; margin-bottom: 18px; }
+
+    /* State Filter Pills */
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .btn {
+      padding: 7px 14px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn:hover { background: #e2e8f0; }
+    .btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+
+    /* Two-Column Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    /* Left: Company List */
+    .company-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .company-item {
+      padding: 12px 14px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.2s;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .company-item:hover, .company-item.active {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .company-item.hidden { display: none; }
+    .company-name { font-weight: 600; font-size: 0.92rem; }
+    .hq-tag {
+      font-size: 0.78rem;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    .company-item.active .hq-tag {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    /* Right: India Map Box */
+    .map-box {
+      position: relative;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    svg {
+      width: 100%;
+      max-width: 400px;
+      height: auto;
+    }
+    .india-outline {
+      fill: #e2e8f0;
+      stroke: #94a3b8;
+      stroke-width: 1.5;
+      stroke-linejoin: round;
+    }
+    .state-zone {
+      fill: #bfdbfe;
+      stroke: #60a5fa;
+      stroke-width: 1.2;
+      transition: 0.2s;
+      cursor: pointer;
+    }
+    .state-zone:hover { fill: #93c5fd; }
+    .state-zone.dimmed { opacity: 0.25; }
+
+    .pin { cursor: pointer; transition: 0.2s; }
+    .pin.dimmed { opacity: 0.2; pointer-events: none; }
+    .pin-ring { fill: #2563eb; opacity: 0.25; }
+    .pin-dot { fill: #2563eb; stroke: #ffffff; stroke-width: 2; transition: 0.2s; }
+    .pin:hover .pin-dot, .pin.active .pin-dot { fill: #dc2626; }
+    .pin.active .pin-ring { fill: #dc2626; opacity: 0.35; }
+    .pin-num {
+      fill: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+    .pin-city {
+      fill: #0f172a;
+      font-size: 12px;
+      font-weight: 700;
+      paint-order: stroke;
+      stroke: #ffffff;
+      stroke-width: 3px;
+      pointer-events: none;
+    }
+
+    /* Bottom Info Bar */
+    .status-bar {
+      margin-top: 18px;
+      padding: 12px 16px;
+      background: #eff6ff;
+      border-left: 4px solid #2563eb;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      color: #1e3a8a;
+    }
+
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>MPV Manufacturers in India</h1>
+    <p class="subtitle">Click any company, city pin, or state filter to explore headquarters locations.</p>
+
+    <div class="filters">
+      <button class="btn active" onclick="filterState('ALL', this)">All (6)</button>
+      <button class="btn" onclick="filterState('Maharashtra', this)">Maharashtra (3)</button>
+      <button class="btn" onclick="filterState('Gujarat', this)">Gujarat (2)</button>
+      <button class="btn" onclick="filterState('Tamil Nadu', this)">Tamil Nadu (1)</button>
+    </div>
+
+    <div class="layout">
+      <!-- Left: Company List -->
+      <div class="company-list" id="companyList"></div>
+
+      <!-- Right: Clean India Map -->
+      <div class="map-box">
+        <svg viewBox="0 0 420 460">
+          <!-- India Mainland -->
+          <path class="india-outline" d="
+            M 148,22 L 172,18 L 192,32 L 188,52 L 204,68 L 195,85 L 216,105
+            L 255,126 L 298,136 L 325,130 L 355,112 L 382,118 L 395,138
+            L 378,162 L 365,195 L 352,202 L 344,175 L 325,165 L 304,175
+            L 306,205 L 288,224 L 268,248 L 245,274 L 218,302 L 204,344
+            L 196,386 L 178,424 L 164,436 L 152,418 L 138,378 L 122,334
+            L 106,282 L 96,236 L 86,218 L 62,216 L 44,196 L 56,178
+            L 42,164 L 68,148 L 94,142 L 106,112 L 126,88 L 134,58 Z" />
+
+          <!-- Highlighted States -->
+          <path class="state-zone" data-state="Gujarat" onclick="triggerFilter('Gujarat')"
+            d="M 86,218 L 62,216 L 44,196 L 56,178 L 42,164 L 68,148 L 98,152 L 114,174 L 108,204 L 96,218 Z" />
+          <path class="state-zone" data-state="Maharashtra" onclick="triggerFilter('Maharashtra')"
+            d="M 96,218 L 112,208 L 154,212 L 188,218 L 194,244 L 166,262 L 132,276 L 106,282 L 96,236 Z" />
+          <path class="state-zone" data-state="Tamil Nadu" onclick="triggerFilter('Tamil Nadu')"
+            d="M 176,346 L 204,344 L 196,386 L 178,424 L 164,436 L 156,412 L 164,372 Z" />
+
+          <!-- City Pins -->
+          <!-- Ahmedabad (2) -->
+          <g class="pin" id="pin-Ahmedabad" data-state="Gujarat" onclick="selectCity('Ahmedabad')">
+            <circle class="pin-ring" cx="88" cy="174" r="17" />
+            <circle class="pin-dot" cx="88" cy="174" r="11" />
+            <text class="pin-num" x="88" y="174">2</text>
+            <text class="pin-city" x="104" y="178">Ahmedabad</text>
+          </g>
+
+          <!-- Mumbai (2) -->
+          <g class="pin" id="pin-Mumbai" data-state="Maharashtra" onclick="selectCity('Mumbai')">
+            <circle class="pin-ring" cx="98" cy="244" r="17" />
+            <circle class="pin-dot" cx="98" cy="244" r="11" />
+            <text class="pin-num" x="98" y="244">2</text>
+            <text class="pin-city" x="84" y="232" text-anchor="end">Mumbai</text>
+          </g>
+
+          <!-- Pune (1) -->
+          <g class="pin" id="pin-Pune" data-state="Maharashtra" onclick="selectCity('Pune')">
+            <circle class="pin-ring" cx="118" cy="256" r="17" />
+            <circle class="pin-dot" cx="118" cy="256" r="11" />
+            <text class="pin-num" x="118" y="256">1</text>
+            <text class="pin-city" x="134" y="262">Pune</text>
+          </g>
+
+          <!-- Chennai (1) -->
+          <g class="pin" id="pin-Chennai" data-state="Tamil Nadu" onclick="selectCity('Chennai')">
+            <circle class="pin-ring" cx="201" cy="354" r="17" />
+            <circle class="pin-dot" cx="201" cy="354" r="11" />
+            <text class="pin-num" x="201" y="354">1</text>
+            <text class="pin-city" x="217" y="358">Chennai</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="status-bar" id="statusBar">
+      Showing Headquarter Locations of <strong>6 companies</strong> across <strong>4 cities</strong> in India.
+    </div>
+  </div>
+
+  <script>
+    const companies = [
+      { name: "Initiative Engineering", city: "Pune", state: "Maharashtra" },
+      { name: "UKL Instruments Pvt. Ltd.", city: "Chennai", state: "Tamil Nadu" },
+      { name: "Guddi Plastcon", city: "Mumbai", state: "Maharashtra" },
+      { name: "DPL Valves & Systems Pvt. Ltd.", city: "Mumbai", state: "Maharashtra" },
+      { name: "Unitech Water Technologies", city: "Ahmedabad", state: "Gujarat" },
+      { name: "Chasten Water Components (INNOX)", city: "Ahmedabad", state: "Gujarat" }
+    ];
+
+    const listEl = document.getElementById("companyList");
+    const statusBar = document.getElementById("statusBar");
+
+    // Build company cards
+    companies.forEach((c, idx) => {
+      const div = document.createElement("div");
+      div.className = "company-item";
+      div.dataset.index = idx;
+      div.dataset.city = c.city;
+      div.dataset.state = c.state;
+      div.innerHTML = `
+        <span class="company-name">${c.name}</span>
+        <span class="hq-tag">${c.city}, ${c.state}</span>
+      `;
+      div.onclick = () => selectCompany(idx);
+      listEl.appendChild(div);
+    });
+
+    function clearActive() {
+      document.querySelectorAll(".company-item").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".pin").forEach(el => el.classList.remove("active"));
+    }
+
+    function selectCompany(idx) {
+      clearActive();
+      const c = companies[idx];
+      document.querySelector(`.company-item[data-index="${idx}"]`).classList.add("active");
+      document.getElementById(`pin-${c.city}`).classList.add("active");
+      statusBar.innerHTML = `<strong>${c.name}</strong> is headquartered in <strong>${c.city}, ${c.state}</strong>.`;
+    }
+
+    function selectCity(city) {
+      clearActive();
+      document.getElementById(`pin-${city}`).classList.add("active");
+      const matches = companies.filter(c => c.city === city);
+      document.querySelectorAll(`.company-item[data-city="${city}"]`).forEach(el => el.classList.add("active"));
+      statusBar.innerHTML = `<strong>${city}, ${matches[0].state}</strong> (${matches.length}): ${matches.map(m => m.name).join(", ")}`;
+    }
+
+    function filterState(state, btnEl) {
+      clearActive();
+      document.querySelectorAll(".btn").forEach(b => b.classList.remove("active"));
+      btnEl.classList.add("active");
+      document.querySelectorAll(".company-item").forEach(el => {
+        el.classList.toggle("hidden", state !== "ALL" && el.dataset.state !== state);
+      });
+      document.querySelectorAll(".pin").forEach(el => {
+        el.classList.toggle("dimmed", state !== "ALL" && el.dataset.state !== state);
+      });
+      document.querySelectorAll(".state-zone").forEach(el => {
+        el.classList.toggle("dimmed", state !== "ALL" && el.dataset.state !== state);
+      });
+      statusBar.innerHTML = state === "ALL"
+        ? `Showing all <strong>6 companies</strong> across <strong>4 cities</strong> in India.`
+        : `Filtered by <strong>${state}</strong>. Click any company or city pin for details.`;
+    }
+
+    function triggerFilter(state) {
+      const btn = [...document.querySelectorAll(".btn")].find(b => b.textContent.startsWith(state));
+      if (btn) filterState(state, btn);
+    }
+</script>
+</body>
+</html>
